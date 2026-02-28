@@ -41,7 +41,7 @@ This question has practical implications for real-world remote sensing applicati
 ## 2. Repository Structure
 
 ```
-hsi-spectral-spatial-study/
+hsi-cnn-comparative-study/
 │
 ├── notebooks/
 │   └── hsi_experiment.ipynb          # Full experiment: preprocessing, training, evaluation
@@ -53,18 +53,12 @@ hsi-spectral-spatial-study/
 │   ├── cm_3D_10.png                  # Confusion matrix — 3D CNN, 10% training
 │   └── cm_2D_10.png                  # Confusion matrix — 2D CNN (PCA), 10% training
 │
-├── models/
-│   ├── model_3D_20.pth               # Saved weights — 3D CNN, 20% training
-│   ├── model_2D_20.pth               # Saved weights — 2D CNN (PCA), 20% training
-│   ├── model_3D_10.pth               # Saved weights — 3D CNN, 10% training
-│   └── model_2D_10.pth               # Saved weights — 2D CNN (PCA), 10% training
-│
 ├── README.md
 ├── requirements.txt
 └── .gitignore
 ```
 
-> **Note:** The Indian Pines dataset (`.mat` files) is not included in this repository due to size constraints. Download instructions are provided in [Section 11](#11-reproducibility). Model weights (`.pth`) and confusion matrix images (`.png`) are uploaded separately and are not tracked by git (see `.gitignore`).
+> **Note:** The Indian Pines dataset (`.mat` files) and trained model weights (`.pth`) are not included in this repository due to file size constraints. Dataset download instructions are provided in [Section 11](#11-reproducibility). Model weights are not stored — running the notebook end-to-end will train and save all four models automatically.
 
 ---
 
@@ -119,7 +113,7 @@ Classification is performed on a per-pixel basis using a centered spatial neighb
 
 ### 4.3 Dimensionality Reduction (2D CNN Pipeline Only)
 
-PCA is applied exclusively to the 2D CNN pipeline. The spectral dimension of 200 bands is projected onto the top **30 principal components**, retaining over 99% of total spectral variance. The PCA transform is fitted solely on the training set and subsequently applied to validation and test sets to prevent data leakage. The resulting input shape for the 2D CNN is `(11, 11, 30)`.
+PCA is applied exclusively to the 2D CNN pipeline. The spectral dimension of 200 bands is projected onto the top **30 principal components**, retaining over 99% of total spectral variance. The PCA transform is fitted solely on the training set and subsequently applied to the test set to prevent data leakage. The resulting input shape for the 2D CNN is `(11, 11, 30)`.
 
 ### 4.4 Stratified Train/Test Split
 
@@ -144,11 +138,11 @@ The 2D CNN receives patches of shape `(batch, 30, 11, 11)` — 30 PCA components
 
 ### 5.2 3D CNN
 
-The 3D CNN receives patches of shape `(batch, 1, 200, 11, 11)` and applies volumetric convolutions that span both spatial and spectral dimensions simultaneously, learning joint spectral-spatial filters end-to-end.
+The 3D CNN receives patches of shape `(batch, 1, 200, 11, 11)` and applies volumetric convolutions spanning both spatial and spectral dimensions simultaneously, learning joint spectral-spatial filters end-to-end.
 
 **Parameter count: 38,526,912**
 
-**Architectural reasoning:** 3D convolutions are theoretically more expressive than the PCA + 2D CNN pipeline because they can capture nonlinear spectral-spatial correlations. However, the parameter count is approximately **19× larger** than the 2D CNN, which requires substantially more labeled data to regularize effectively. In low-data regimes, this capacity advantage may translate to a disadvantage due to overfitting.
+**Architectural reasoning:** 3D convolutions are theoretically more expressive than the PCA + 2D CNN pipeline because they can capture nonlinear spectral-spatial correlations. However, the parameter count is approximately **19× larger** than the 2D CNN, requiring substantially more labeled data to regularize effectively. In low-data regimes, this capacity advantage may translate to a disadvantage due to overfitting.
 
 ---
 
@@ -169,7 +163,7 @@ The 3D CNN receives patches of shape `(batch, 1, 200, 11, 11)` and applies volum
 **Evaluation metrics:**
 
 - **Overall Accuracy (OA):** Proportion of correctly classified test pixels across all classes.
-- **Average Accuracy (AA):** Mean of per-class accuracies, providing a class-balanced view of performance unaffected by majority-class dominance.
+- **Average Accuracy (AA):** Mean of per-class accuracies, providing a class-balanced view unaffected by majority-class dominance.
 - **Cohen's Kappa (κ):** Agreement between predicted and true labels corrected for chance, particularly informative under class imbalance.
 
 All metrics are computed on held-out test pixels only. No test-time augmentation is applied.
@@ -230,7 +224,7 @@ It is worth noting, however, that this inductive bias is also a limitation. PCA 
 
 **Fixed training duration.** Models are trained for a fixed 15 epochs without a held-out validation set for early stopping. This may disadvantage the larger-capacity 3D CNN, which would likely benefit more from regularized training with early stopping.
 
-**Class imbalance unaddressed.** The training set inherits the dataset's pronounced class imbalance without correction. Weighted cross-entropy loss or resampling strategies could potentially improve minority-class accuracy for both models, and may differentially affect the two architectures.
+**Class imbalance unaddressed.** The training set inherits the dataset's pronounced class imbalance without correction. Weighted cross-entropy loss or resampling strategies could potentially improve minority-class accuracy for both models.
 
 ---
 
@@ -239,19 +233,20 @@ It is worth noting, however, that this inductive bias is also a limitation. PCA 
 ### 11.1 Clone and Install
 
 ```bash
-git clone https://github.com/<your-username>/hsi-spectral-spatial-study.git
-cd hsi-spectral-spatial-study
+git clone https://github.com/<your-username>/hsi-cnn-comparative-study.git
+cd hsi-cnn-comparative-study
 pip install -r requirements.txt
 ```
 
 ### 11.2 Dataset Preparation
 
-Download the Indian Pines dataset from the [UPV/EHU MultiSpec Research Group](http://www.ehu.eus/ccwintco/index.php/Hyperspectral_Remote_Sensing_Scenes):
+Download the Indian Pines dataset from the [UPV/EHU MultiSpec Research Group](https://www.ehu.eus/ccwintco/index.php/Hyperspectral_Remote_Sensing_Scenes):
 
 - `Indian_pines_corrected.mat` — spectral data cube (145 × 145 × 200)
 - `Indian_pines_gt.mat` — ground truth label map (145 × 145)
 
-The notebook loads these from:
+On the linked page, navigate to the **Indian Pines** section and download both files. The notebook expects them at:
+
 ```
 /kaggle/input/datasets/kundanratakonda/indian-pine-mat-files/
 ```
@@ -272,23 +267,34 @@ Execute all cells in order. The notebook performs, in sequence:
 4. Stratified train/test split (20% and 10% regimes)
 5. PCA fitting and transform (2D CNN pipeline only)
 6. Model definition, training, and evaluation
-7. Confusion matrix generation and export
-8. Results tabulation and CSV export
+7. Confusion matrix generation and export to `results/`
+8. Results tabulation and CSV export to `results/`
 
-### 11.4 Random Seed
+### 11.4 Obtaining Trained Models
 
-All experiments use `random_state = 42` for scikit-learn splits and PyTorch weight initialization. Minor numerical differences may arise across CUDA versions or hardware due to non-deterministic GPU operations.
+Model weights are not stored in this repository due to file size (the 3D CNN checkpoint alone is ~147 MB). Running the notebook end-to-end automatically trains and saves all four models:
 
-### 11.5 Loading Saved Models
+```
+model_3D_20.pth   ← 3D CNN trained on 20% split
+model_2D_20.pth   ← 2D CNN (PCA) trained on 20% split
+model_3D_10.pth   ← 3D CNN trained on 10% split
+model_2D_10.pth   ← 2D CNN (PCA) trained on 10% split
+```
+
+Training time is approximately **15–20 minutes on CPU** or **under 5 minutes on GPU** (e.g. Kaggle with GPU accelerator enabled). To reload a saved model after training:
 
 ```python
 import torch
-from your_model_file import CNN2D, CNN3D  # adjust import to match notebook definitions
 
+# Re-instantiate the architecture (defined in the notebook)
 model_3d_20 = CNN3D()
-model_3d_20.load_state_dict(torch.load("models/model_3D_20.pth"))
+model_3d_20.load_state_dict(torch.load("model_3D_20.pth", map_location="cpu"))
 model_3d_20.eval()
 ```
+
+### 11.5 Random Seed
+
+All experiments use `random_state = 42` for scikit-learn splits and PyTorch weight initialization. Minor numerical differences may arise across CUDA versions or hardware due to non-deterministic GPU operations.
 
 ---
 
